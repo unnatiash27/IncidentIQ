@@ -1,26 +1,26 @@
 # IncidentIQ — AI Incident Management & Troubleshooting Copilot
 
-**IncidentIQ** is an AI-powered troubleshooting assistant built with **RAG (Retrieval-Augmented Generation)** and **LangGraph**. Engineers can describe a technical incident, and the system retrieves matching historical runbooks, generates a root-cause analysis with step-by-step resolution instructions, validates the answer against retrieved evidence, and cites the exact source files used.
+**IncidentIQ** is a full-stack AI troubleshooting assistant built with **RAG (Retrieval-Augmented Generation)** and **LangGraph**. Engineers can describe a technical incident in a clean **React + Vite** web interface, and the backend retrieves matching historical runbooks, generates a root-cause analysis with step-by-step remediation instructions, validates the response against retrieved evidence, and cites the exact source files used.
 
 ---
 
 ## How I Built It (Architecture & Tech Stack)
 
-The project follows a decoupled **FastAPI backend** and a lightweight **HTML/CSS/JS frontend**:
+The project uses a decoupled **FastAPI backend** and a **React + Vite frontend**:
 
-- **Document Ingestion:** Loads structured incident runbooks (`Backend/data/incidents/INC1.md` – `INC5.md`) using LangChain's `DirectoryLoader` and splits them into overlapping chunks (`chunk_size=500`, `chunk_overlap=100`).
-- **Vector Retrieval:** Embeds chunks using **`gemini-embedding-001`** and stores them in a persistent **ChromaDB** collection (`incident_knowledge`). Queries run with a similarity score threshold (`k=3`, `score_threshold=0.45`).
-- **Stateful LangGraph Workflow:** Orchestrates three nodes in `Backend/app/workflow/graph.py`:
+- **Document Ingestion:** Loads structured incident runbooks (`Backend/data/incidents/INC1.md` – `INC5.md`) with LangChain's `DirectoryLoader` and splits them into overlapping chunks (`chunk_size=500`, `chunk_overlap=100`).
+- **Vector Retrieval:** Embeds document chunks using **`gemini-embedding-001`** and stores them in a persistent **ChromaDB** collection (`incident_knowledge`). Queries run with a similarity score threshold (`k=3`, `score_threshold=0.45`).
+- **Stateful LangGraph Workflow:** Orchestrates a three-node pipeline in `Backend/app/workflow/graph.py`:
   1. **`retrieve`** — Fetches the most relevant historical incident chunks from ChromaDB.
   2. **`generate`** — Sends the query and retrieved context to **`gemini-3.5-flash-lite`** with strict grounding prompts and retry/backoff handling.
-  3. **`validate`** — Fact-checks the generated answer against the retrieved evidence (`YES`/`NO`). If unsupported, a conditional edge retries retrieval (up to a configured limit) before returning.
-- **API Layer:** Built with **FastAPI** (`Backend/main.py`) exposing `GET /health` and `POST /api/troubleshoot` with Pydantic request/response schemas and CORS enabled.
-- **Frontend UI:** Single-page interface (`Frontend/index.html`) featuring a live API status pill, one-click sample incident chips, Markdown rendering, copy-to-clipboard, source citation tags, and recent query history.
+  3. **`validate`** — Fact-checks the generated answer against the retrieved evidence (`YES`/`NO`). If unsupported, a conditional edge retries retrieval (up to the configured limit) before returning.
+- **API Layer:** Built with **FastAPI** (`Backend/main.py`) exposing `GET /health` and `POST /api/troubleshoot` with Pydantic validation and CORS enabled for the React client.
+- **Frontend UI:** Built with **React + Vite** (`Frontend/`) featuring a live API health indicator, one-click sample incident chips, Markdown rendering, copy-to-clipboard, evidence verification badges, source citation tags, and recent query history.
 
 ### Tech Stack
+- **Frontend:** React, Vite, HTML5, CSS3, JavaScript
 - **Backend:** Python, FastAPI, Uvicorn, Pydantic
 - **AI / RAG:** LangChain, LangGraph, Google Gemini (`gemini-3.5-flash-lite`, `gemini-embedding-001`), ChromaDB
-- **Frontend:** HTML5, CSS3, Vanilla JavaScript
 
 ---
 
@@ -35,11 +35,18 @@ IncidentIQ/
 │   │   ├── retrival/        # Embeddings, ChromaDB vector store, retriever
 │   │   └── workflow/        # LangGraph state, nodes, and compiled graph
 │   ├── chroma_db/           # Persisted ChromaDB vector database
-│   ├── data/incidents/      # Sample historical incident runbooks (INC1–INC5)
-│   ├── main.py              # FastAPI server & /api/troubleshoot endpoint
+│   ├── data/incidents/      # Historical incident runbooks (INC1–INC5)
+│   ├── main.py              # FastAPI server & API endpoints
 │   └── requirements.txt     # Python dependencies
 ├── Frontend/
-│   └── index.html           # Web interface
+│   ├── src/
+│   │   ├── App.jsx          # Main React UI & API integration
+│   │   ├── App.css          # Application styling
+│   │   ├── index.css        # Base stylesheet
+│   │   └── main.jsx         # React entry point
+│   ├── index.html           # HTML template
+│   ├── package.json         # Node dependencies & scripts
+│   └── vite.config.js       # Vite configuration
 └── README.md
 ```
 
@@ -69,13 +76,13 @@ Activate the virtual environment:
   source venv/bin/activate
   ```
 
-Install dependencies:
+Install Python dependencies:
 ```bash
 pip install -r requirements.txt
 ```
 
-### 3. Configure your API key
-Create a `.env` file inside `Backend/` and add your Google AI Studio API key:
+### 3. Configure Backend environment variables
+Create a `.env` file inside `Backend/`:
 ```env
 GOOGLE_API_KEY=your_gemini_api_key_here
 ```
@@ -85,10 +92,27 @@ GOOGLE_API_KEY=your_gemini_api_key_here
 uvicorn main:app --reload
 ```
 - API root: `http://127.0.0.1:8000`
+- Health check: `http://127.0.0.1:8000/health`
 - Interactive Swagger docs: `http://127.0.0.1:8000/docs`
 
-### 5. Open the Frontend
-Keep the backend terminal running, then open **`Frontend/index.html`** directly in your browser (or serve it with `python -m http.server 5500` inside `Frontend/`). Once the top-right pill shows **API Online**, click any sample incident chip or type your own error and click **Analyze Incident**.
+### 5. Set up and run the React Frontend
+Open a **second terminal** from the repository root:
+```bash
+cd Frontend
+npm install
+```
+
+Create a `.env` file inside `Frontend/`:
+```env
+VITE_API_URL=[http://127.0.0.1:8000](http://127.0.0.1:8000)
+```
+
+Start the Vite dev server:
+```bash
+npm run dev
+```
+
+Open **`http://localhost:5173`** in your browser. Once the top-right status pill reads **API Online**, click any sample incident chip or describe your own issue and click **Analyze Incident**.
 
 ---
 
